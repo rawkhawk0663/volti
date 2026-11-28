@@ -1,6 +1,8 @@
 package app.volti.volti
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -20,9 +22,23 @@ import java.nio.ByteOrder
 
 class MainActivity : FlutterActivity() {
     private var micResult: MethodChannel.Result? = null
+    private var incoming: MethodChannel? = null
+    private var initialPackage: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Stücke aus Scrivi über „Teilen“ (ZIP): in den Cache kopieren, Pfad an Volti geben.
+        initialPackage = copyShared(intent)
+        incoming = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "volti/incoming").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method == "initial") {
+                    result.success(initialPackage)
+                    initialPackage = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         // Bildschirm wach halten, solange Noten offen sind.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "volti/screen").setMethodCallHandler { call, result ->
             if (call.method == "keepAwake") {
@@ -144,6 +160,33 @@ class MainActivity : FlutterActivity() {
             extractor.release()
         }
         return mapOf("rate" to rate, "channels" to channels)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        copyShared(intent)?.let { incoming?.invokeMethod("package", it) }
+    }
+
+    /// Geteilte ZIP-Datei (aus Scrivi) in den Cache kopieren; null, wenn nichts geteilt wurde.
+    private fun copyShared(i: Intent?): String? {
+        if (i?.action != Intent.ACTION_SEND) return null
+        @Suppress("DEPRECATION")
+        val uri: Uri = (if (Build.VERSION.SDK_INT >= 33) {
+            i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            i.getParcelableExtra(Intent.EXTRA_STREAM)
+        }) ?: return null
+        return try {
+            val dir = java.io.File(cacheDir, "scrivi-paket").apply { mkdirs() }
+            val target = java.io.File(dir, "paket-${System.currentTimeMillis()}.zip")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { out -> input.copyTo(out) }
+            } ?: return null
+            target.absolutePath
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

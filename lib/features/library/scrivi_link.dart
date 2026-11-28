@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../app/l10n.dart';
+import '../../app/open_url.dart';
 import '../../core/library/score_meta.dart';
 import '../../core/library/scrivi_inbox.dart';
 import '../../core/library/sidecar_store.dart';
@@ -23,7 +26,29 @@ class ScriviLink {
   static Future<void> check(BuildContext context, LibraryController lib) async {
     if (!ScriviInbox.available) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final titles = await lib.takeFromScrivi(await inbox());
+    await _take(messenger, lib, await inbox());
+  }
+
+  /// Android: ein über „Teilen“ empfangenes Paket (ZIP mit `<Kennung>/…`) übernehmen.
+  static Future<void> takeZip(BuildContext context, LibraryController lib, String zip) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final tmp = await Directory.systemTemp.createTemp('volti-eingang');
+    try {
+      await extractFileToDisk(zip, tmp.path);
+      await _take(messenger, lib, tmp);
+    } catch (_) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(tr('Das Paket aus Scrivi ist unlesbar.', 'The package from Scrivi cannot be read.'))),
+      );
+    } finally {
+      if (await tmp.exists()) await tmp.delete(recursive: true);
+      final f = File(zip);
+      if (await f.exists()) await f.delete();
+    }
+  }
+
+  static Future<void> _take(ScaffoldMessengerState? messenger, LibraryController lib, Directory dir) async {
+    final titles = await lib.takeFromScrivi(dir);
     if (titles.isEmpty || messenger == null) return;
     messenger.showSnackBar(
       SnackBar(
@@ -42,11 +67,18 @@ class ScriviLink {
     );
   }
 
-  /// Die `.scrivi`-Datei eines Stücks (null = kein Stück aus Scrivi oder nicht am Computer).
-  static String? sourceOf(ScoreMeta meta) => ScriviInbox.available ? meta.text(ScoreMeta.scriviPath) : null;
+  /// Die `.scrivi`-Datei eines Stücks (null = kein Stück aus Scrivi). Unter Android nur, wenn es
+  /// von Scrivi auf einem Android-Gerät stammt (Pfad wie `/data/…`, nicht vom Computer).
+  static String? sourceOf(ScoreMeta meta) {
+    final s = meta.text(ScoreMeta.scriviPath);
+    if (s == null) return null;
+    if (ScriviInbox.available) return s;
+    if (Platform.isAndroid && s.startsWith('/') && !s.contains(r'\')) return s;
+    return null;
+  }
 
   static Future<String?> sourceOfPdf(String pdfPath) async {
-    if (!ScriviInbox.available) return null;
+    if (!ScriviInbox.available && !Platform.isAndroid) return null;
     try {
       return sourceOf((await const SidecarStore().load(pdfPath)).meta);
     } catch (_) {
@@ -57,6 +89,17 @@ class ScriviLink {
   /// In Scrivi öffnen (über die Verknüpfung der `.scrivi`-Dateien mit Scrivi).
   static Future<void> edit(BuildContext context, String source) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
+    // Android: Volti kann Scrivis Dateien nicht sehen, Scrivi öffnet sie über den Link selbst
+    if (Platform.isAndroid) {
+      try {
+        await openUrl(Uri(scheme: 'scrivi', host: 'open', queryParameters: {'path': source}));
+      } catch (_) {
+        messenger?.showSnackBar(
+          SnackBar(content: Text(tr('Scrivi konnte nicht geöffnet werden.', 'Scrivi could not be opened.'))),
+        );
+      }
+      return;
+    }
     if (!await File(source).exists()) {
       messenger?.showSnackBar(
         SnackBar(
@@ -88,7 +131,19 @@ class ScriviWatcher with WidgetsBindingObserver {
   final LibraryController _lib;
   Timer? _timer;
 
+  static const _incoming = MethodChannel('volti/incoming');
+
   void start() {
+    if (Platform.isAndroid) {
+      // Pakete aus Scrivi kommen über „Teilen“ (MainActivity.kt)
+      _incoming.setMethodCallHandler((call) async {
+        if (call.method == 'package' && call.arguments is String) _takeZip(call.arguments as String);
+      });
+      _incoming.invokeMethod<String>('initial').then((zip) {
+        if (zip != null) _takeZip(zip);
+      }, onError: (_) {});
+      return;
+    }
     if (!ScriviInbox.available) return;
     WidgetsBinding.instance.addObserver(this);
     Future<void>.delayed(const Duration(seconds: 2), _check);
@@ -98,6 +153,11 @@ class ScriviWatcher with WidgetsBindingObserver {
   void stop() {
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+  }
+
+  void _takeZip(String zip) {
+    final c = _context();
+    if (c.mounted) ScriviLink.takeZip(c, _lib, zip);
   }
 
   void _check() {
