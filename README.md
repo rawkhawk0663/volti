@@ -117,7 +117,7 @@ Volti läuft auch auf dem Handy, ist aber fürs Tablet gemacht.
 - **Lineal** für gerade Linien, mit den Fingern verschieben und drehen.
 - **Auswählen (Lasso)** zum Verschieben, Vergrössern, Kopieren und Umfärben, sowie ein **Verschieben-Werkzeug**.
 - **Takte kopieren**: Takte samt Notizen ausschneiden und an anderer Stelle einfügen, auch in einem anderen Stück.
-- **Verbunden mit Scrivi** (Notenschreibprogramm der Familie, am Computer): In Scrivi geschriebene Stücke kommen mit „An Volti senden“ in die Bibliothek, samt Titel, Tonart und Tempo. Jede spätere Änderung in Scrivi ersetzt das Stück von selbst; deine Anmerkungen, Infos, Setlists und das Repertoire bleiben. „In Scrivi bearbeiten“ (Menü des Stücks oder ⋮ in der Notenansicht) öffnet es wieder in Scrivi.
+- **Verbunden mit Scrivi** (Notenschreibprogramm der Familie, am Computer): In Scrivi geschriebene Stücke kommen mit „An Volti senden“ in die Bibliothek, samt Titel, Tonart und Tempo. Jede spätere Änderung in Scrivi ersetzt das Stück von selbst; deine Anmerkungen, Infos, Setlists und das Repertoire bleiben. „In Scrivi bearbeiten“ (Menü des Stücks oder ⋮ in der Notenansicht) öffnet es wieder in Scrivi. Das Stück bringt seinen **Klang** mit (als Aufnahme, Kopfhörer-Knopf): Beim Abspielen ist der gespielte Takt markiert, und Volti blättert von selbst um. Eine eigene Aufnahme ersetzt Scrivi nie.
 - **Ebenen und Gruppen**, zum Beispiel getrennt für Fingersätze und Probennotizen, jeweils einzeln ein- und ausblendbar.
 - **Leere Seiten** in ein Stück einfügen, auf Wunsch mit Notenlinien, Tabulatur oder Akkord-Kästchen.
 - **Favoriten** für deine liebsten Stift-Einstellungen.

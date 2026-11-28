@@ -117,7 +117,7 @@ Volti also runs on phones but is made for tablets.
 - **Ruler** for straight lines, moved and rotated with your fingers.
 - **Lasso** to move, resize, copy and recolour, plus a **move tool**.
 - **Copy bars**: cut out bars including your notes and paste them elsewhere, even into another piece.
-- **Connected to Scrivi** (the family’s notation app, on the computer): pieces written in Scrivi arrive in the library via “Send to Volti”, with title, key and tempo. Every later change in Scrivi replaces the piece by itself; your annotations, details, setlists and repertoire stay. “Edit in Scrivi” (the piece’s menu or ⋮ in the score view) opens it in Scrivi again.
+- **Connected to Scrivi** (the family’s notation app, on the computer): pieces written in Scrivi arrive in the library via “Send to Volti”, with title, key and tempo. Every later change in Scrivi replaces the piece by itself; your annotations, details, setlists and repertoire stay. “Edit in Scrivi” (the piece’s menu or ⋮ in the score view) opens it in Scrivi again. The piece brings its **sound** along (as a recording, headphones button): while it plays, the current bar is highlighted and Volti turns the pages by itself. Scrivi never replaces a recording of your own.
 - **Layers and groups**, e.g. separate ones for fingerings and rehearsal notes, each of which you can show or hide.
 - **Blank pages** inside a piece, optionally with staff lines, tablature or chord boxes.
 - **Favourites** for your preferred pen settings.

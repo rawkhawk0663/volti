@@ -43,6 +43,11 @@ class ScoreMeta {
   static const scriviId = 'scriviId';
   static const scriviPath = 'scriviPath';
 
+  /// Tonspur aus Scrivi: Kennzeichen ihres Klangs (leer, sobald eine eigene Aufnahme gewählt ist)
+  /// und die mitlaufende Markierung (JSON, siehe `PlayMarks`).
+  static const scriviAudio = 'scriviAudio';
+  static const scriviMarks = 'scriviMarks';
+
   Map<String, MetaValue> get fields => Map.unmodifiable(_fields);
 
   bool get isEmpty => _fields.isEmpty;

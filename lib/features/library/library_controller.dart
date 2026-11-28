@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -262,6 +263,17 @@ class LibraryController extends ChangeNotifier {
           if (pkg.beats != null) meta.set(ScoreMeta.beats, pkg.beats);
           meta.set(ScoreMeta.scriviId, pkg.id);
           meta.set(ScoreMeta.scriviPath, pkg.source);
+          // Klang aus Scrivi als Aufnahme (nur wenn er sich geändert hat, und nie über eine eigene Aufnahme)
+          final ownRecording = meta.text(ScoreMeta.audio) != null && meta.text(ScoreMeta.scriviAudio) == null;
+          final audioSource = pkg.audioPath;
+          if (audioSource != null && !ownRecording && pkg.audioHash != meta.text(ScoreMeta.scriviAudio)) {
+            final old = ScoreMeta(meta.fields);
+            meta.set(ScoreMeta.audio, await importAudioFile(root, audioSource));
+            meta.set(ScoreMeta.audioName, 'Scrivi');
+            meta.set(ScoreMeta.scriviAudio, pkg.audioHash ?? '');
+            await deleteAudioOf(path, old);
+          }
+          if (pkg.marks != null) meta.set(ScoreMeta.scriviMarks, jsonEncode(pkg.marks));
           await _sidecars.save(path, meta: meta);
           await ScriviInbox.remove(pkg);
           titles.add(pkg.title);

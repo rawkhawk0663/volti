@@ -44,6 +44,7 @@ import 'tuner.dart';
 import 'tuner_panel.dart';
 import '../../core/library/score_meta.dart';
 import '../../core/library/score_audio.dart';
+import 'play_marks.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
@@ -127,6 +128,19 @@ class _Piece {
 
   /// Infos des Stücks (z. B. Tempo fürs Metronom).
   ScoreMeta meta = ScoreMeta();
+
+  /// Mitlaufende Markierung aus Scrivi (gelesen, solange sich das Info-Feld nicht ändert).
+  PlayMarks? get playMarks {
+    final raw = meta.text(ScoreMeta.scriviMarks);
+    if (raw != _marksRaw) {
+      _marksRaw = raw;
+      _marks = PlayMarks.parse(raw);
+    }
+    return _marks;
+  }
+
+  String? _marksRaw;
+  PlayMarks? _marks;
 
   int? _int(String field) {
     final v = meta.fields[field]?.value;
@@ -219,6 +233,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   /// Aufnahme des Stücks zum Mitspielen (wird beim Öffnen mitgeladen).
   final _audio = ScoreAudioPlayer();
+
+  /// Mitlaufende Markierung (Stücke aus Scrivi): der gespielte Takt und sein Stück.
+  final _playMark = ValueNotifier<(int, PlayMark)?>(null);
+  int? _followedPage;
   bool _audioOpen = false;
 
   /// Kleine Seitenbilder für die Bildleiste unten.
@@ -293,6 +311,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     // Solange Noten offen sind, bleibt der Bildschirm an.
     KeepAwake.acquire();
     tools.addListener(_onToolsChanged);
+    _audio.position.addListener(_followMarks);
     _zoom.settled.addListener(_onRenderScale);
     _zoom.matrix.addListener(_onZoom);
     _ensureAround(_left.piece);
@@ -533,6 +552,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
     _zoom.dispose();
     _metronome.dispose();
     _tuner.dispose();
+    _audio.position.removeListener(_followMarks);
+    _playMark.dispose();
     _audio.dispose();
     _stripThumbs.dispose();
     tools.viewScale = 1;
@@ -635,6 +656,34 @@ class _ViewerScreenState extends State<ViewerScreen> {
     Timer(const Duration(milliseconds: 1800), () {
       if (identical(_flash.value, f)) _flash.value = null;
     });
+  }
+
+  /// Beim Abspielen einer Tonspur aus Scrivi den Takt markieren und mitblättern.
+  void _followMarks() {
+    final index = _left.piece;
+    final piece = _pieces[index];
+    final marks = piece?.playMarks;
+    final secs = _audio.position.value.inMicroseconds / 1e6;
+    final m = marks == null || (!_audio.playing && secs == 0) ? null : marks.at(secs);
+    final cur = _playMark.value;
+    if (m == null) {
+      if (cur != null) _playMark.value = null;
+      _followedPage = null;
+      return;
+    }
+    if (cur == null || cur.$1 != index || !identical(cur.$2, m)) _playMark.value = (index, m);
+    // Mitblättern, sobald der Takt auf einer anderen Seite steht (nur beim Abspielen)
+    if (!_audio.playing || piece == null || m.page == _followedPage) return;
+    _followedPage = m.page;
+    final r = _right;
+    final shown = {piece.source(_left.page), if (r != null && r.piece == index) piece.source(r.page)};
+    if (shown.contains(m.page)) return;
+    for (var d = 1; d <= (piece.pageCount ?? 0); d++) {
+      if (piece.source(d) == m.page) {
+        _show(PageSlot(index, d));
+        break;
+      }
+    }
   }
 
   void _jumpBack() {
@@ -790,7 +839,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
       final old = ScoreMeta(piece.meta.fields);
       final meta = ScoreMeta(piece.meta.fields)
         ..set(ScoreMeta.audio, name)
-        ..set(ScoreMeta.audioName, p.basename(source));
+        ..set(ScoreMeta.audioName, p.basename(source))
+        // Eigene Aufnahme: Scrivi ersetzt sie beim nächsten Senden nicht
+        ..set(ScoreMeta.scriviAudio, '');
       final saved = await const SidecarStore().save(piece.item.path, meta: meta);
       piece.meta = saved.meta;
       await deleteAudioOf(piece.item.path, old);
@@ -1559,6 +1610,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
                       },
                     ),
                   ),
+                  // Mitlaufende Markierung beim Abspielen einer Tonspur aus Scrivi
+                  PlayMarkLayer(piece: slot.piece, page: src, current: _playMark),
                   // Sprungmarken (blaue Punkte) und das Aufblinken am Ziel
                   RepaintBoundary(
                     child: LinksLayer(

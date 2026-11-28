@@ -12,6 +12,7 @@ import 'package:volti/core/pdf/paper.dart';
 import 'package:volti/core/library/setlist.dart';
 import 'package:volti/core/library/sidecar_store.dart';
 import 'package:volti/core/library/scrivi_inbox.dart';
+import 'package:volti/features/viewer/play_marks.dart';
 import 'package:volti/core/ink/score_annotations.dart';
 import 'package:volti/core/ink/stroke.dart';
 import 'package:volti/features/library/library_controller.dart';
@@ -243,6 +244,61 @@ void main() {
       expect(lib.setlists.single.items.single.relativePath, second.relativePath);
       // Ohne neues Paket passiert nichts
       expect(await lib.takeFromScrivi(inbox), isEmpty);
+    });
+
+    test('Aus Scrivi mit Klang und Markierung: Aufnahme nur bei neuem Klang, eigene Aufnahme bleibt', () async {
+      final lib = LibraryController(await AppSettings.loadFrom(Directory(p.join(dir.path, 'cfg'))), root: data.path);
+      await lib.init();
+      final inbox = Directory(p.join(dir.path, ScriviInbox.folderName));
+      void send(String hash) {
+        final d = Directory(p.join(inbox.path, 'k1'))..createSync(recursive: true);
+        File(p.join(d.path, 'Lied.pdf')).writeAsStringSync('%PDF-1.4 $hash');
+        File(p.join(d.path, 'klang.wav')).writeAsStringSync('RIFF $hash');
+        File(p.join(d.path, ScriviInbox.packageFile)).writeAsStringSync(
+          jsonEncode({
+            'format': 'scrivi-volti',
+            'version': 1,
+            'id': 'k1',
+            'title': 'Lied',
+            'pdf': 'Lied.pdf',
+            'source': '/x/Lied.scrivi',
+            'audio': 'klang.wav',
+            'audioHash': hash,
+            'marks': [
+              [0, 2, 0, 0.1, 0.2, 0.3, 0.1],
+              [2, 4, 1, 0.1, 0.2, 0.3, 0.1],
+            ],
+          }),
+        );
+      }
+
+      send('a');
+      await lib.takeFromScrivi(inbox);
+      var meta = (await const SidecarStore().load(lib.scores.single.path)).meta;
+      final firstAudio = meta.text(ScoreMeta.audio)!;
+      expect(meta.text(ScoreMeta.scriviAudio), 'a');
+      final marks = PlayMarks.parse(meta.text(ScoreMeta.scriviMarks))!;
+      expect(marks.at(2.5)!.page, 2); // Seite ab 1
+      expect(marks.at(9), isNull);
+      // Gleicher Klang: dieselbe Aufnahme bleibt
+      send('a');
+      await lib.takeFromScrivi(inbox);
+      meta = (await const SidecarStore().load(lib.scores.single.path)).meta;
+      expect(meta.text(ScoreMeta.audio), firstAudio);
+      // Neuer Klang: neue Aufnahme, die alte ist weg
+      send('b');
+      await lib.takeFromScrivi(inbox);
+      meta = (await const SidecarStore().load(lib.scores.single.path)).meta;
+      expect(meta.text(ScoreMeta.audio), isNot(firstAudio));
+      expect(File(p.join(data.path, '.volti', 'audio', firstAudio)).existsSync(), isFalse);
+      // Eigene Aufnahme gewählt: Scrivi ersetzt sie nicht
+      final own = meta.text(ScoreMeta.audio);
+      meta.set(ScoreMeta.scriviAudio, '');
+      await const SidecarStore().save(lib.scores.single.path, meta: meta);
+      send('c');
+      await lib.takeFromScrivi(inbox);
+      meta = (await const SidecarStore().load(lib.scores.single.path)).meta;
+      expect(meta.text(ScoreMeta.audio), own);
     });
 
     test('Ganzen Ordner importieren findet PDFs in Unterordnern', () async {

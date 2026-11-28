@@ -18,7 +18,17 @@ class ScriviPackage {
     this.key = '',
     this.tempo,
     this.beats,
+    this.audioPath,
+    this.audioHash,
+    this.marks,
   });
+
+  /// Tonspur im Paket (null = keine) und das Kennzeichen ihres Klangs.
+  final String? audioPath;
+  final String? audioHash;
+
+  /// Mitlaufende Markierung: pro gespieltem Takt `[Beginn s, Ende s, Seite, x, y, b, h]`.
+  final List<dynamic>? marks;
 
   /// Ordner des Pakets im Eingang.
   final String dir;
@@ -49,6 +59,8 @@ class ScriviPackage {
       final pdfPath = p.join(dir.path, p.basename(pdf));
       if (!File(pdfPath).existsSync()) return null;
       String text(Object? v) => v is String ? v.trim() : '';
+      final audio = j['audio'];
+      final audioPath = audio is String ? p.join(dir.path, p.basename(audio)) : null;
       return ScriviPackage(
         dir: dir.path,
         id: id,
@@ -59,6 +71,9 @@ class ScriviPackage {
         beats: j['beats'] is num ? (j['beats'] as num).round() : null,
         pdfPath: pdfPath,
         source: source,
+        audioPath: audioPath != null && File(audioPath).existsSync() ? audioPath : null,
+        audioHash: j['audioHash'] is String ? j['audioHash'] as String : null,
+        marks: j['marks'] is List ? j['marks'] as List : null,
       );
     } catch (_) {
       return null;
