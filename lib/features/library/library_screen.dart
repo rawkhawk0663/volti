@@ -28,6 +28,7 @@ import 'library_actions.dart';
 import 'library_controller.dart';
 import 'open_scores.dart';
 import 'score_card.dart';
+import 'scrivi_link.dart';
 import 'setlists_view.dart';
 import 'settings_dialog.dart';
 import 'sync_controller.dart';
@@ -93,7 +94,11 @@ class _LibraryScreenState extends State<LibraryScreen> with LibraryActions<Libra
     });
     // Unterricht: an Geburtstage von Schüler:innen erinnern (einmal pro Tag).
     Future<void>.delayed(const Duration(seconds: 3), _remindBirthdays);
+    // Stücke aus Scrivi übernehmen (Eingang im Dokumente-Ordner).
+    _scrivi.start();
   }
+
+  late final _scrivi = ScriviWatcher(() => context, lib);
 
   Future<void> _remindBirthdays() async {
     if (!mounted || !ToolScope.read(context).teaching) return;
@@ -130,6 +135,7 @@ class _LibraryScreenState extends State<LibraryScreen> with LibraryActions<Libra
 
   @override
   void dispose() {
+    _scrivi.stop();
     for (final r in _reset) {
       r.dispose();
     }
@@ -772,6 +778,11 @@ class _ScoresViewState extends State<_ScoresView> with LibraryActions {
       value: () => _edit(e),
       child: ListTile(leading: Icon(Icons.edit_note), title: Text(tr('Infos bearbeiten', 'Edit details'))),
     ),
+    if (ScriviLink.sourceOf(e.meta) case final source?)
+      PopupMenuItem(
+        value: () => ScriviLink.edit(context, source),
+        child: ListTile(leading: Icon(Icons.draw_outlined), title: Text(tr('In Scrivi bearbeiten', 'Edit in Scrivi'))),
+      ),
     PopupMenuItem(
       value: () => _export(e),
       child: ListTile(leading: Icon(Icons.ios_share), title: Text(tr('Als PDF teilen …', 'Share as PDF …'))),

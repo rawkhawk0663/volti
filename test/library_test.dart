@@ -11,6 +11,7 @@ import 'package:volti/core/library/score_meta.dart';
 import 'package:volti/core/pdf/paper.dart';
 import 'package:volti/core/library/setlist.dart';
 import 'package:volti/core/library/sidecar_store.dart';
+import 'package:volti/core/library/scrivi_inbox.dart';
 import 'package:volti/core/ink/score_annotations.dart';
 import 'package:volti/core/ink/stroke.dart';
 import 'package:volti/features/library/library_controller.dart';
@@ -191,6 +192,57 @@ void main() {
 
       final other = await importer.importFiles([b.path]);
       expect(other.added.values, ['Noten/Stück (2).pdf']);
+    });
+
+    test('Aus Scrivi: übernehmen, dann ersetzen (Infos, Anmerkungen und Setlist bleiben)', () async {
+      final lib = LibraryController(await AppSettings.loadFrom(Directory(p.join(dir.path, 'cfg'))), root: data.path);
+      await lib.init();
+      final inbox = Directory(p.join(dir.path, ScriviInbox.folderName));
+      void send(String content) {
+        final d = Directory(p.join(inbox.path, 'abc123'))..createSync(recursive: true);
+        File(p.join(d.path, 'Sonntag.pdf')).writeAsStringSync(content);
+        File(p.join(d.path, ScriviInbox.packageFile)).writeAsStringSync(
+          jsonEncode({
+            'format': 'scrivi-volti',
+            'version': 1,
+            'id': 'abc123',
+            'title': 'Sonntagmorgen',
+            'artist': 'Scrivi',
+            'key': 'G-Dur',
+            'tempo': 96,
+            'beats': 4,
+            'pdf': 'Sonntag.pdf',
+            'source': '/irgendwo/Sonntagmorgen.scrivi',
+          }),
+        );
+      }
+
+      send('%PDF-1.4 erste Fassung');
+      expect(await lib.takeFromScrivi(inbox), ['Sonntagmorgen']);
+      expect(inbox.listSync(), isEmpty); // Paket weggeräumt
+      final first = lib.scores.single;
+      expect(first.title, 'Sonntagmorgen');
+      expect(first.musicalKey, 'G-Dur');
+      expect(first.meta.text(ScoreMeta.scriviPath), '/irgendwo/Sonntagmorgen.scrivi');
+      // In Volti ergänzt: Genre, Anmerkung, Setlist
+      await lib.updateMeta(first, {ScoreMeta.genre: 'Lobpreis'});
+      await const SidecarStore().save(first.path, annotations: ScoreAnnotations([_stroke()]));
+      final set = await lib.createSetlist('Gottesdienst');
+      await lib.addToSetlist(set, [first]);
+
+      // Neue Fassung aus Scrivi: dasselbe Stück, neues PDF unter neuem Namen
+      send('%PDF-1.4 zweite, längere Fassung');
+      expect(await lib.takeFromScrivi(inbox), ['Sonntagmorgen']);
+      final second = lib.scores.single;
+      expect(second.relativePath, isNot(first.relativePath));
+      expect(File(first.path).existsSync(), isFalse);
+      expect(File(second.path).readAsStringSync(), contains('zweite'));
+      final side = await const SidecarStore().load(second.path);
+      expect(side.meta.text(ScoreMeta.genre), 'Lobpreis');
+      expect(side.annotations.allStrokes, hasLength(1));
+      expect(lib.setlists.single.items.single.relativePath, second.relativePath);
+      // Ohne neues Paket passiert nichts
+      expect(await lib.takeFromScrivi(inbox), isEmpty);
     });
 
     test('Ganzen Ordner importieren findet PDFs in Unterordnern', () async {

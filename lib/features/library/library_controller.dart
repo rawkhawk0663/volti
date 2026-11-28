@@ -10,6 +10,7 @@ import '../../core/library/library_scanner.dart';
 import '../../core/library/score_importer.dart';
 import '../../core/library/score_audio.dart';
 import '../../core/library/score_meta.dart';
+import '../../core/library/scrivi_inbox.dart';
 import '../../core/library/setlist.dart';
 import '../../core/library/sidecar_store.dart';
 import '../../core/teaching/school_calendar.dart';
@@ -226,6 +227,108 @@ class LibraryController extends ChangeNotifier {
       await rescan();
       onLocalChange?.call();
     }
+  }
+
+  // ------------------------------------------------------------ Scrivi
+  bool _takingScrivi = false;
+
+  /// Stücke aus Scrivi übernehmen (Eingang `<Dokumente>/Volti-Eingang`, siehe [ScriviInbox]).
+  /// Ein Stück mit derselben Scrivi-Kennung wird ersetzt: Infos, Anmerkungen, Setlists und
+  /// Repertoire bleiben. Gibt die Titel der übernommenen Stücke zurück.
+  Future<List<String>> takeFromScrivi(Directory inbox) async {
+    if (_takingScrivi || _loading) return const [];
+    _takingScrivi = true;
+    final titles = <String>[];
+    try {
+      final packages = ScriviInbox.pending(inbox);
+      if (packages.isEmpty) return const [];
+      for (final pkg in packages) {
+        try {
+          final existing = _scores.where((e) => e.meta.text(ScoreMeta.scriviId) == pkg.id).firstOrNull;
+          String path;
+          if (existing == null) {
+            final r = await _importer.importFiles([pkg.pdfPath]);
+            final rel = r.added.values.firstOrNull ?? r.alreadyThere.values.firstOrNull;
+            if (rel == null) continue;
+            path = p.joinAll([root, ...rel.split('/')]);
+          } else {
+            path = await _replacePdf(existing, pkg.pdfPath);
+          }
+          final meta = (await _sidecars.load(path)).meta;
+          meta.set(ScoreMeta.title, pkg.title);
+          if (pkg.artist.isNotEmpty) meta.set(ScoreMeta.composer, pkg.artist);
+          if (pkg.key.isNotEmpty) meta.set(ScoreMeta.key, pkg.key);
+          if (pkg.tempo != null) meta.set(ScoreMeta.tempo, pkg.tempo);
+          if (pkg.beats != null) meta.set(ScoreMeta.beats, pkg.beats);
+          meta.set(ScoreMeta.scriviId, pkg.id);
+          meta.set(ScoreMeta.scriviPath, pkg.source);
+          await _sidecars.save(path, meta: meta);
+          await ScriviInbox.remove(pkg);
+          titles.add(pkg.title);
+        } catch (_) {
+          // Beim nächsten Mal nochmals versuchen (das Paket bleibt im Eingang).
+        }
+      }
+    } finally {
+      _takingScrivi = false;
+    }
+    if (titles.isNotEmpty) {
+      await rescan();
+      onLocalChange?.call();
+    }
+    return titles;
+  }
+
+  /// Neue Fassung eines Stücks aus Scrivi: Das PDF bekommt einen neuen Namen (PDFs werden nie
+  /// verändert, sonst käme die Änderung beim Abgleich nicht auf die anderen Geräte). Infos und
+  /// Anmerkungen ziehen mit, Setlists und Repertoire zeigen auf die neue Datei.
+  Future<String> _replacePdf(ScoreEntry old, String source) async {
+    final name = p.basenameWithoutExtension(source);
+    var target = p.join(_importer.notesDir, '$name.pdf');
+    var n = 2;
+    while (p.equals(target, old.path) || await File(target).exists()) {
+      target = p.join(_importer.notesDir, '$name ($n).pdf');
+      n++;
+    }
+    await File(source).copy(target);
+    final side = await _sidecars.load(old.path);
+    // Reihenfolge und Zuschnitt der Seiten passen nicht mehr zum neuen PDF; Anmerkungen bleiben
+    await _sidecars.save(target, meta: side.meta, annotations: side.annotations);
+    final oldRel = old.relativePath;
+    final newRel = p.split(p.relative(target, from: root)).join('/');
+    for (final s in _setlists) {
+      var changed = false;
+      for (var i = 0; i < s.items.length; i++) {
+        final it = s.items[i];
+        if (it.relativePath != oldRel) continue;
+        s.items[i] = SetlistItem(id: it.id, relativePath: newRel, bookmark: it.bookmark, label: it.label);
+        changed = true;
+      }
+      if (changed) await saveSetlist(s);
+    }
+    for (final st in [..._students]) {
+      var changed = false;
+      for (final e in [...st.pieces.entries]) {
+        final x = e.value;
+        if (x.relativePath != oldRel) continue;
+        st.pieces[e.key] = StudentPiece(
+          id: x.id,
+          relativePath: newRel,
+          added: x.added,
+          modified: DateTime.now().toUtc(),
+          bookmark: x.bookmark,
+          label: x.label,
+          status: x.status,
+          deleted: x.deleted,
+        );
+        changed = true;
+      }
+      if (changed) await saveStudent(st);
+    }
+    for (final f in [File(old.path), File('${old.path}${SidecarStore.suffix}')]) {
+      if (await f.exists()) await f.delete();
+    }
+    return target;
   }
 
   /// Importiert alle PDFs eines Ordners (inkl. Unterordnern).

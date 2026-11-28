@@ -39,6 +39,10 @@ class ScoreMeta {
   /// Ursprünglicher Name der Aufnahme (nur zur Anzeige).
   static const audioName = 'audioName';
 
+  /// Aus Scrivi (Noten schreiben): Kennung des Stücks dort und die `.scrivi`-Datei, aus der es stammt.
+  static const scriviId = 'scriviId';
+  static const scriviPath = 'scriviPath';
+
   Map<String, MetaValue> get fields => Map.unmodifiable(_fields);
 
   bool get isEmpty => _fields.isEmpty;

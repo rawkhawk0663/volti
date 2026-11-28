@@ -49,6 +49,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 
+import '../library/scrivi_link.dart';
 import '../library/settings_dialog.dart';
 import '../../app/keep_awake.dart';
 import '../../app/l10n.dart';
@@ -328,8 +329,18 @@ class _ViewerScreenState extends State<ViewerScreen> {
     }
   }
 
+  /// Stücke aus Scrivi: Pfad → `.scrivi`-Datei (für „In Scrivi bearbeiten“).
+  final _scriviSources = <String, String?>{};
+
   /// Lädt ein Stück (einmalig) und baut danach neu auf.
   Future<_Piece> _ensure(int i) {
+    final path = widget.items[i].path;
+    if (!_scriviSources.containsKey(path)) {
+      _scriviSources[path] = null;
+      ScriviLink.sourceOfPdf(path).then((src) {
+        if (src != null && mounted) setState(() => _scriviSources[path] = src);
+      });
+    }
     final p = _pieces.putIfAbsent(i, () => _Piece(widget.items[i]));
     return p.ready.then((_) {
       if (mounted) {
@@ -1739,6 +1750,12 @@ class _TopBar extends StatelessWidget {
                           item(Icons.bookmarks_outlined, tr('Lesezeichen', 'Bookmarks'), state._openBookmarks),
                           const PopupMenuDivider(),
                         ],
+                        if (state._scriviSources[state._item.path] case final source?)
+                          item(
+                            Icons.draw_outlined,
+                            tr('In Scrivi bearbeiten', 'Edit in Scrivi'),
+                            () => ScriviLink.edit(context, source),
+                          ),
                         PopupMenuItem(
                           value: () => showSettingsDialog(context),
                           child: ListTile(
