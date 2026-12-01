@@ -36,9 +36,37 @@ class _TodoDialogState extends State<_TodoDialog> {
   late DateTime? _due = widget.todo?.due;
   late String? _student = widget.todo?.student ?? widget.student;
 
+  /// Feld „Für“: Text und Fokus, damit „Allgemein“ beim Antippen verschwindet.
+  final _forText = TextEditingController();
+  final _forFocus = FocusNode();
+
+  /// Angezeigter Name der gewählten Kartei („Allgemein“ ohne Kartei).
+  String _forLabel() {
+    for (final s in widget.library.students) {
+      if (s.id == _student) return todoPersonLabel(s);
+    }
+    return tr('Allgemein', 'General');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Beim Antippen: „Allgemein“ weg, damit man gleich einen Namen tippen kann.
+    // Beim Verlassen steht wieder die gewählte Kartei drin (nie ein halber Suchtext).
+    _forFocus.addListener(() {
+      if (_forFocus.hasFocus) {
+        if (_student == null) _forText.clear();
+      } else {
+        _forText.text = _forLabel();
+      }
+    });
+  }
+
   @override
   void dispose() {
     _text.dispose();
+    _forText.dispose();
+    _forFocus.dispose();
     super.dispose();
   }
 
@@ -102,6 +130,8 @@ class _TodoDialogState extends State<_TodoDialog> {
               const SizedBox(height: 12),
               // Aufklappliste und Suchfeld in einem: tippen filtert die Namen.
               DropdownMenu<String?>(
+                controller: _forText,
+                focusNode: _forFocus,
                 initialSelection: students.any((s) => s.id == _student) ? _student : null,
                 label: Text(tr('Für', 'For')),
                 hintText: tr('Name tippen zum Suchen', 'Type a name to search'),
