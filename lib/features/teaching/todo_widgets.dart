@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app/l10n.dart';
+import '../../core/teaching/student.dart';
 import '../../core/teaching/todo.dart';
 import '../library/library_controller.dart';
+import 'absence_pdf.dart' show surnameFirst, surnameKey;
 import 'homework_share.dart' show shortDate;
 
 /// To-Do anlegen oder bearbeiten. [student]: vorgewählte Kartei (bei einer
@@ -98,14 +100,22 @@ class _TodoDialogState extends State<_TodoDialog> {
             ),
             if (widget.chooseStudent) ...[
               const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                initialValue: students.any((s) => s.id == _student) ? _student : null,
-                decoration: InputDecoration(labelText: tr('Für', 'For')),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(tr('Allgemein', 'General'))),
-                  for (final s in students) DropdownMenuItem(value: s.id, child: Text(s.name)),
+              // Aufklappliste und Suchfeld in einem: tippen filtert die Namen.
+              DropdownMenu<String?>(
+                initialSelection: students.any((s) => s.id == _student) ? _student : null,
+                label: Text(tr('Für', 'For')),
+                hintText: tr('Name tippen zum Suchen', 'Type a name to search'),
+                expandedInsets: EdgeInsets.zero,
+                menuHeight: 320,
+                enableFilter: true,
+                enableSearch: true,
+                requestFocusOnTap: true,
+                leadingIcon: const Icon(Icons.search, size: 20),
+                dropdownMenuEntries: [
+                  DropdownMenuEntry(value: null, label: tr('Allgemein', 'General')),
+                  for (final s in todoPeople(students)) DropdownMenuEntry(value: s.id, label: todoPersonLabel(s)),
                 ],
-                onChanged: (v) => setState(() => _student = v),
+                onSelected: (v) => setState(() => _student = v),
               ),
             ],
           ],
@@ -125,6 +135,20 @@ class _TodoDialogState extends State<_TodoDialog> {
       ],
     );
   }
+}
+
+/// Name in der Auswahl „Für“: Nachname zuerst („Graf Lea“), Gruppen wie
+/// sie heissen.
+String todoPersonLabel(Student s) => s.isGroup ? s.name : surnameFirst(s.name);
+
+/// Schüler:innen und Gruppen für die Auswahl „Für“, nach Nachnamen geordnet
+/// (Wunsch des Besitzers; Gruppen nach dem Nachnamen der ersten Person).
+List<Student> todoPeople(Iterable<Student> students) {
+  String key(Student s) => surnameKey(s.isGroup ? s.name.split(' & ').first : s.name);
+  return students.toList()..sort((a, b) {
+    final c = key(a).compareTo(key(b));
+    return c != 0 ? c : todoPersonLabel(a).compareTo(todoPersonLabel(b));
+  });
 }
 
 /// Offene zuerst (nach Termin, ohne Termin zuletzt), erledigte danach.

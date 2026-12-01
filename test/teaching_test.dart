@@ -16,6 +16,7 @@ import 'package:volti/features/teaching/homework_share.dart';
 import 'package:volti/features/teaching/student_dialog.dart' show playingSinceText, instrumentLabel;
 import 'package:volti/features/teaching/teaching_view.dart' show upcomingBirthdays;
 import 'package:volti/features/teaching/timetable.dart';
+import 'package:volti/features/teaching/todo_widgets.dart' show todoPeople, todoPersonLabel;
 import 'package:volti/features/viewer/ink_controller.dart';
 
 void main() {
@@ -497,5 +498,16 @@ void main() {
     expect(instrumentLabel(back..instrument = '', now), 'spielt seit 2 Jahren und 3 Monaten');
     expect(instrumentLabel(Student.create('Noah')..instrument = 'Bass', now), 'Bass');
     expect(Student.fromJson(Student.create('Lea').toJson()).playingSince, isNull);
+  });
+
+  test('To-Do „Für“: nach Nachnamen geordnet, Nachname zuerst', () {
+    final lea = Student.create('Lea Graf'), noah = Student.create('Noah Keller');
+    final anna = Student.create('von Arx, Anna'), ben = Student.create('Ben Ammann');
+    final group = Student.create('Noah Keller & Lea Graf')..members.addAll([noah.id, lea.id]);
+    final sorted = todoPeople([lea, noah, anna, group, ben]);
+    expect(
+      [for (final s in sorted) todoPersonLabel(s)],
+      ['Ammann Ben', 'Graf Lea', 'Keller Noah', 'Noah Keller & Lea Graf', 'von Arx Anna'],
+    );
   });
 }
