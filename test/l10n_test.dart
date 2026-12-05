@@ -13,6 +13,8 @@ void main() {
     expect(tr('Bibliothek', 'Library'), 'Library');
     expect(stampName('Fermate'), 'Fermata');
     expect(stampName('mf'), 'mf');
+    expect(stampName('Violinschlüssel'), 'Treble clef');
+    expect(stampName('Schlüssel & Takt'), 'Clefs & time');
   });
 
   test('Sprachcodes', () {

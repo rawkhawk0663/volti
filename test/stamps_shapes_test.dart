@@ -36,6 +36,16 @@ void main() {
         }
       }
       expect(stampGlyph(0xE52D)!.label, 'mf');
+      // Notenschlüssel (Violin-, Bass-, C-, TAB-Schlüssel) sind dabei
+      for (final cp in [0xE050, 0xE052, 0xE062, 0xE05C, 0xE06D]) {
+        expect(stampGlyph(cp), isNotNull, reason: cp.toRadixString(16));
+      }
+      // Reihenfolge der Tabs: häufig Gebrauchtes, dann Notenschrift, dann Instrumente
+      expect(stampCatalog.first.name, 'Dynamik');
+      expect(
+        stampCatalog.map((c) => c.name).toList().indexOf('Gitarre'),
+        greaterThan(stampCatalog.map((c) => c.name).toList().indexOf('Schlüssel & Takt')),
+      );
     });
   });
 
