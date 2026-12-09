@@ -26,7 +26,13 @@ class ScriviLink {
   static Future<void> check(BuildContext context, LibraryController lib) async {
     if (!ScriviInbox.available) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    await _take(messenger, lib, await inbox());
+    final Directory dir;
+    try {
+      dir = await inbox();
+    } on MissingPlatformDirectoryException {
+      return; // Kein Dokumente-Ordner (z. B. Linux ohne Einrichtung): kein Eingang.
+    }
+    await _take(messenger, lib, dir);
   }
 
   /// Android: ein über „Teilen“ empfangenes Paket (ZIP mit `<Kennung>/…`) übernehmen.

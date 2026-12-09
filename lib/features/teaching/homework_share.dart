@@ -40,18 +40,51 @@ String homeworkText(Student s, Lesson l, {List<Student> members = const [], bool
   );
 }
 
-/// E-Mail-Adressen: die der Kartei bzw. aller Gruppenmitglieder.
-List<String> homeworkEmails(Student s, {List<Student> members = const []}) => [
+/// Bezeichnung einer Rolle („Kind“, „Mutter“, „Vater“).
+String contactRoleName(ContactRole r) => switch (r) {
+  ContactRole.child => tr('Kind', 'Child'),
+  ContactRole.mother => tr('Mutter', 'Mother'),
+  ContactRole.father => tr('Vater', 'Father'),
+};
+
+/// Mögliche:r Empfänger:in der Hausaufgaben: Kind, Mutter oder Vater einer
+/// Person (bei einer Gruppe jedes Mitglieds).
+class HomeworkRecipient {
+  const HomeworkRecipient(this.person, this.role, this.address);
+  final Student person;
+  final ContactRole role;
+
+  /// E-Mail-Adresse bzw. Handynummer.
+  final String address;
+
+  /// Zum Merken der Wahl (Person und Rolle).
+  String get key => '${person.id}/${role.name}';
+
+  /// „Mutter“ bzw. bei einer Gruppe „Anna Muster · Mutter“.
+  String label({required bool group}) => group ? '${person.name} · ${contactRoleName(role)}' : contactRoleName(role);
+}
+
+/// Alle eingetragenen E-Mail-Adressen ([phone] = false) bzw. Handynummern
+/// ([phone] = true) der Kartei oder aller Gruppenmitglieder, pro Person in der
+/// Reihenfolge Kind, Mutter, Vater.
+List<HomeworkRecipient> homeworkRecipients(Student s, {List<Student> members = const [], required bool phone}) => [
   for (final x in members.isEmpty ? [s] : members)
-    if (x.email.trim().isNotEmpty) x.email.trim(),
+    for (final r in ContactRole.values)
+      if ((phone ? x.contactOf(r).phone : x.contactOf(r).email).trim() case final a when a.isNotEmpty)
+        HomeworkRecipient(x, r, phone ? formatPhone(a) : a),
 ];
 
-/// Neue E-Mail mit den Hausaufgaben im Mailprogramm öffnen (bei einer
-/// Gruppe an alle Mitglieder).
-Future<void> sendHomeworkByEmail(Student s, Lesson l, {List<Student> members = const []}) => openUrl(
+/// Neue E-Mail mit den Hausaufgaben im Mailprogramm öffnen, an [to]
+/// (leer = Empfänger:in im Mailprogramm wählen).
+Future<void> sendHomeworkByEmail(
+  Student s,
+  Lesson l, {
+  List<Student> members = const [],
+  List<String> to = const [],
+}) => openUrl(
   Uri(
     scheme: 'mailto',
-    path: homeworkEmails(s, members: members).join(','),
+    path: to.join(','),
     // Uri kodiert Leerzeichen sonst als „+“, das zeigen manche Mailprogramme so an.
     query:
         'subject=${Uri.encodeComponent(tr('Hausaufgaben vom ${shortDate(l.date)}', 'Homework from ${shortDate(l.date)}'))}'
@@ -59,10 +92,10 @@ Future<void> sendHomeworkByEmail(Student s, Lesson l, {List<Student> members = c
   ),
 );
 
-/// WhatsApp mit den Hausaufgaben öffnen (an [phone] bzw. die gespeicherte
-/// Nummer, sonst wählt man den Kontakt in WhatsApp).
-Future<void> sendHomeworkByWhatsApp(Student s, Lesson l, {List<Student> members = const [], String? phone}) {
-  final digits = whatsAppNumber(phone ?? s.phone);
+/// WhatsApp mit den Hausaufgaben öffnen (an [phone], sonst wählt man den
+/// Kontakt in WhatsApp).
+Future<void> sendHomeworkByWhatsApp(Student s, Lesson l, {List<Student> members = const [], String phone = ''}) {
+  final digits = whatsAppNumber(phone);
   return openUrl(
     Uri.parse(
       'https://wa.me/$digits?text=${Uri.encodeComponent(homeworkText(s, l, members: members, whatsApp: true))}',

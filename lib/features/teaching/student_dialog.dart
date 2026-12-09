@@ -5,7 +5,7 @@ import '../../app/l10n.dart';
 import '../../core/teaching/school_level.dart';
 import '../../core/teaching/student.dart';
 import '../library/library_controller.dart';
-import 'homework_share.dart' show formatPhone;
+import 'homework_share.dart' show contactRoleName, formatPhone;
 
 /// Namen der Wochentage (1 = Montag).
 String weekdayName(int d) => switch (d) {
@@ -115,8 +115,12 @@ class _StudentDialogState extends State<_StudentDialog> {
   late final _name = TextEditingController(text: s.name);
   late final _instrument = TextEditingController(text: s.instrument);
   late final _place = TextEditingController(text: s.place);
-  late final _email = TextEditingController(text: s.email);
-  late final _phone = TextEditingController(text: formatPhone(s.phone));
+
+  /// E-Mail und Handy für Kind, Mutter und Vater.
+  late final _email = {for (final r in ContactRole.values) r: TextEditingController(text: s.contactOf(r).email)};
+  late final _phone = {
+    for (final r in ContactRole.values) r: TextEditingController(text: formatPhone(s.contactOf(r).phone)),
+  };
   late int? _weekday = s.weekday;
   late TimeOfDay? _time = _parse(s.time);
   late int _duration = s.duration;
@@ -138,7 +142,7 @@ class _StudentDialogState extends State<_StudentDialog> {
 
   @override
   void dispose() {
-    for (final c in [_name, _instrument, _place, _email, _phone, _durationText]) {
+    for (final c in [_name, _instrument, _place, ..._email.values, ..._phone.values, _durationText]) {
       c.dispose();
     }
     super.dispose();
@@ -150,8 +154,8 @@ class _StudentDialogState extends State<_StudentDialog> {
       ..name = _name.text.trim()
       ..instrument = _instrument.text.trim()
       ..place = _place.text.trim()
-      ..email = _email.text.trim()
-      ..phone = formatPhone(_phone.text)
+      ..email = _email[ContactRole.child]!.text.trim()
+      ..phone = formatPhone(_phone[ContactRole.child]!.text)
       ..weekday = _weekday
       ..time = _time == null ? null : _fmt(_time!)
       ..duration = _duration
@@ -159,6 +163,11 @@ class _StudentDialogState extends State<_StudentDialog> {
       ..playingSince = _since
       ..touch();
     // Klassenstufe: die heutige mit dem heutigen Schuljahr speichern.
+    for (final (role, contact) in [(ContactRole.mother, s.mother), (ContactRole.father, s.father)]) {
+      contact
+        ..email = _email[role]!.text.trim()
+        ..phone = formatPhone(_phone[role]!.text);
+    }
     final level = _level;
     if (level != s.currentLevel()) {
       s
@@ -168,6 +177,40 @@ class _StudentDialogState extends State<_StudentDialog> {
       if (level == null) s.track = null;
     }
     Navigator.of(context).pop(true);
+  }
+
+  /// E-Mail und Handy einer Rolle: nebeneinander, auf schmalen Bildschirmen untereinander.
+  Widget _contactFields(ContactRole r, InputDecoration Function(String, [String?]) deco) {
+    final email = TextField(
+      controller: _email[r],
+      keyboardType: TextInputType.emailAddress,
+      decoration: deco(tr('E-Mail', 'Email')),
+    );
+    // Beim Verlassen des Feldes schön schreiben (078 876 54 32).
+    final phone = Focus(
+      onFocusChange: (has) {
+        final c = _phone[r]!;
+        final f = formatPhone(c.text);
+        if (!has && f != c.text) c.text = f;
+      },
+      child: TextField(
+        controller: _phone[r],
+        keyboardType: TextInputType.phone,
+        decoration: deco(tr('Handy (WhatsApp)', 'Mobile (WhatsApp)'), '078 876 54 32'),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (_, box) => box.maxWidth < 400
+          ? Column(children: [email, const SizedBox(height: 10), phone])
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: email),
+                const SizedBox(width: 8),
+                Expanded(child: phone),
+              ],
+            ),
+    );
   }
 
   @override
@@ -349,40 +392,38 @@ class _StudentDialogState extends State<_StudentDialog> {
                     child: Row(
                       children: [
                         SizedBox(width: 120, child: Text(SchoolLevel.trackName(t), style: theme.textTheme.bodySmall)),
-                        Wrap(
-                          spacing: 6,
-                          children: [
-                            for (var i = 1; i <= 3; i++)
-                              ChoiceChip(
-                                label: Text('$t$i'),
-                                selected: _level == '$t$i',
-                                onSelected: (_) => setState(() => _level = '$t$i'),
-                              ),
-                          ],
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (var i = 1; i <= 3; i++)
+                                ChoiceChip(
+                                  label: Text('$t$i'),
+                                  selected: _level == '$t$i',
+                                  onSelected: (_) => setState(() => _level = '$t$i'),
+                                ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
                 const SizedBox(height: 20),
                 Text(tr('Kontakt (für die Hausaufgaben)', 'Contact (for homework)'), style: theme.textTheme.labelLarge),
-                TextField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: deco(tr('E-Mail', 'Email')),
-                ),
-                const SizedBox(height: 8),
-                // Beim Verlassen des Feldes schön schreiben (078 876 54 32).
-                Focus(
-                  onFocusChange: (has) {
-                    final f = formatPhone(_phone.text);
-                    if (!has && f != _phone.text) _phone.text = f;
-                  },
-                  child: TextField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: deco(tr('Handy (WhatsApp)', 'Mobile (WhatsApp)'), '078 876 54 32'),
+                Text(
+                  tr(
+                    'Beim Senden fragt Volti, wer die Hausaufgaben bekommt.',
+                    'When sending, Volti asks who gets the homework.',
                   ),
+                  style: theme.textTheme.bodySmall,
                 ),
+                for (final r in ContactRole.values) ...[
+                  const SizedBox(height: 10),
+                  Text(contactRoleName(r), style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 10),
+                  _contactFields(r, deco),
+                ],
               ],
             ],
           ),

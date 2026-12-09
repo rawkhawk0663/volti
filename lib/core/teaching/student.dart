@@ -27,6 +27,8 @@ class Student {
     this.instrument = '',
     this.email = '',
     this.phone = '',
+    StudentContact? mother,
+    StudentContact? father,
     this.weekday,
     this.time,
     this.duration = 25,
@@ -44,7 +46,9 @@ class Student {
     Map<String, StudentPiece>? pieces,
     Map<String, Lesson>? lessons,
     Map<String, StudentNote>? memos,
-  }) : grades = grades ?? {},
+  }) : mother = mother ?? StudentContact(),
+       father = father ?? StudentContact(),
+       grades = grades ?? {},
        members = members ?? [],
        pieces = pieces ?? {},
        lessons = lessons ?? {},
@@ -60,6 +64,18 @@ class Student {
 
   /// Für WhatsApp (mit Ländervorwahl, z. B. +41 79 …).
   String phone;
+
+  /// Kontakt der Mutter und des Vaters (für die Hausaufgaben). [email] und
+  /// [phone] oben sind die des Kindes selbst.
+  final StudentContact mother;
+  final StudentContact father;
+
+  /// Kontakt zu einer Rolle (Kind = die Person selbst).
+  ({String email, String phone}) contactOf(ContactRole role) => switch (role) {
+    ContactRole.child => (email: email, phone: phone),
+    ContactRole.mother => (email: mother.email, phone: mother.phone),
+    ContactRole.father => (email: father.email, phone: father.phone),
+  };
 
   /// Unterrichtstag (1 = Montag … 7 = Sonntag), null = kein fester Tag.
   int? weekday;
@@ -170,6 +186,8 @@ class Student {
     if (instrument.isNotEmpty) 'instrument': instrument,
     if (email.isNotEmpty) 'email': email,
     if (phone.isNotEmpty) 'phone': phone,
+    if (!mother.isEmpty) 'mother': mother.toJson(),
+    if (!father.isEmpty) 'father': father.toJson(),
     'weekday': ?weekday,
     'time': ?time,
     'duration': duration,
@@ -200,6 +218,8 @@ class Student {
     instrument: j['instrument'] as String? ?? '',
     email: j['email'] as String? ?? '',
     phone: j['phone'] as String? ?? '',
+    mother: StudentContact.fromJson(j['mother']),
+    father: StudentContact.fromJson(j['father']),
     weekday: (j['weekday'] as num?)?.toInt(),
     time: j['time'] as String?,
     duration: (j['duration'] as num?)?.toInt() ?? 25,
@@ -261,6 +281,25 @@ class Student {
     if (b == null) return a;
     return at(b).isAfter(at(a)) ? b : a;
   }
+}
+
+/// Wer die Hausaufgaben bekommt: das Kind selbst, die Mutter oder der Vater.
+enum ContactRole { child, mother, father }
+
+/// E-Mail und Handy einer Kontaktperson (Mutter oder Vater).
+class StudentContact {
+  StudentContact({this.email = '', this.phone = ''});
+
+  String email;
+  String phone;
+
+  bool get isEmpty => email.trim().isEmpty && phone.trim().isEmpty;
+
+  Map<String, dynamic> toJson() => {if (email.isNotEmpty) 'email': email, if (phone.isNotEmpty) 'phone': phone};
+
+  static StudentContact fromJson(Object? j) => j is Map
+      ? StudentContact(email: j['email'] as String? ?? '', phone: j['phone'] as String? ?? '')
+      : StudentContact();
 }
 
 bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;

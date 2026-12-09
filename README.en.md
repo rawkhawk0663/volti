@@ -16,6 +16,12 @@ Volti is a sheet music reader for musicians, made for the **Surface with pen** o
 
 Volti is available in **English and German** (⚙ → *Appearance* → *Sprache · Language*). Volti needs **no account**, collects **no data** and works **offline**. Volti only goes online to look for updates and to sync with your own Dropbox.
 
+![Volti on a Surface: music with notes and stamps](bilder/surface_noten.png)
+
+![Volti on a phone: library, music view and teaching](bilder/handy.png)
+
+<sub>All pictures use made-up pieces and names (German interface).</sub>
+
 ## Installation (Windows 10 and 11)
 
 1. Open the **[latest version](https://github.com/rawkhawk0663/volti/releases/latest)**.
@@ -68,6 +74,9 @@ Volti also runs on phones but is made for tablets.
 ## Features
 
 ### Library
+
+![Library with folders and keys](bilder/surface_bibliothek.png)
+
 - **Import PDFs**, one at a time or a whole folder, or simply drag them from File Explorer into the window. Volti keeps its own copy and leaves your originals untouched.
 - **Folders** for projects, services or ensembles, including subfolders.
 - **Details** for every piece: title, composer, **key**, tempo, time signature, genre, tags and notes. The key is clearly visible everywhere, and versions of the same song in different keys are listed together.
@@ -82,13 +91,18 @@ Volti also runs on phones but is made for tablets.
 - Folders and search for setlists.
 
 ### Teaching (for teachers, switch on under ⚙)
+
+![Overview of the teaching day](bilder/surface_uebersicht.png)
+
+![A student's record with attendance, lesson and homework](bilder/surface_unterricht.png)
+
 - **Overview of the day**: today's timeline, next lesson, open to-dos, birthdays and tips.
 - **One record per student**: lesson and homework, past lessons, absences and free notes. Everything is saved automatically.
 - **Format text**: bold, italic, colours, highlighting, lists, links and emojis in lessons, homework and notes.
 - **Groups**: create students individually and combine them into a group. They then share one record, attendance stays per person.
 - **To-dos** in general or on a record, with a due date. Overdue ones are red.
 - **Pieces straight from the library.** What you write in that music applies only to this student.
-- **Send homework** by email, WhatsApp or as a PDF of the music including your notes.
+- **Send homework** by email, WhatsApp or as a PDF of the music including your notes. Each record has contacts for **child, mother and father**: when sending, Volti asks who gets the homework and copies the email address.
 - **Attendance table** per student across the whole term, with a grade. Absences and cancellations with a reason, colour-coded. **Attendance list as PDF** with calendar weeks and dates.
 - **Birthday and school class** (P1–P6, upper school R/S/B); the class goes up by itself every summer. Volti reminds you of birthdays.
 - **Workload**: the timetable shows how many school lessons you teach and what workload that is.

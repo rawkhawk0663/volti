@@ -16,6 +16,12 @@ Volti ist ein Notenleser für Musikerinnen und Musiker, gemacht für das **Surfa
 
 Volti gibt es auf **Deutsch und Englisch** (⚙ → *Darstellung* → *Sprache · Language*). Volti braucht **kein Konto**, sammelt **keine Daten** und funktioniert **ohne Internet**. Volti verbindet sich nur mit dem Internet, um nach Updates zu suchen und um mit deiner eigenen Dropbox abzugleichen.
 
+![Volti auf dem Surface: Noten mit Anmerkungen und Stempeln](bilder/surface_noten.png)
+
+![Volti auf dem Handy: Bibliothek, Notenansicht und Unterricht](bilder/handy.png)
+
+<sub>Alle Bilder mit erfundenen Stücken und Namen.</sub>
+
 ## Installieren (Windows 10 und 11)
 
 1. Öffne die **[neueste Version](https://github.com/rawkhawk0663/volti/releases/latest)**.
@@ -68,6 +74,9 @@ Volti läuft auch auf dem Handy, ist aber fürs Tablet gemacht.
 ## Was Volti kann
 
 ### Bibliothek
+
+![Bibliothek mit Ordnern und Tonarten](bilder/surface_bibliothek.png)
+
 - **PDFs importieren**, einzeln oder als ganzer Ordner, oder einfach aus dem Datei-Explorer ins Fenster ziehen. Volti legt eine Kopie an, deine Originale bleiben unverändert.
 - **Ordner** für Projekte, Gottesdienste oder Ensembles, mit Unterordnern.
 - **Infos** zu jedem Stück: Titel, Komponist, **Tonart**, Tempo, Taktart, Genre, Tags und Notizen. Die Tonart ist überall gut sichtbar, und gleiche Lieder in verschiedenen Tonarten stehen geordnet untereinander.
@@ -82,13 +91,18 @@ Volti läuft auch auf dem Handy, ist aber fürs Tablet gemacht.
 - Ordner und Suche für Setlists.
 
 ### Unterricht (für Lehrpersonen, unter ⚙ einschaltbar)
+
+![Übersicht über den Unterrichtstag](bilder/surface_uebersicht.png)
+
+![Kartei einer Schülerin mit Absenzenkontrolle, Lektion und Hausaufgaben](bilder/surface_unterricht.png)
+
 - **Übersicht über den Tag**: Zeitleiste von heute, nächste Lektion, offene To-Dos, Geburtstage und Tipps.
 - **Eine Kartei pro Schüler:in**: Lektion und Hausaufgaben, vergangene Lektionen, Absenzen und freie Notizen. Alles wird von selbst gespeichert.
 - **Text formatieren**: fett, kursiv, Farben, Hervorheben, Listen, Links und Emojis in Lektion, Hausaufgaben und Notizen.
 - **Gruppen**: Mehrere Schüler:innen einzeln anlegen und zu einer Gruppe zusammenfassen. Dann gibt es eine gemeinsame Kartei, Absenzen bleiben pro Person.
 - **To-Dos** allgemein oder bei einer Kartei, mit Termin. Überfällige sind rot.
 - **Stücke direkt aus der Bibliothek.** Was du in diesen Noten notierst, gilt nur für diese Schülerin oder diesen Schüler.
-- **Hausaufgaben senden** per E-Mail, WhatsApp oder als PDF mit den Noten samt deinen Notizen.
+- **Hausaufgaben senden** per E-Mail, WhatsApp oder als PDF mit den Noten samt deinen Notizen. Pro Kartei gibt es Kontakte für **Kind, Mutter und Vater**: Volti fragt beim Senden, wer die Hausaufgaben bekommt, und kopiert die E-Mail-Adresse.
 - **Absenzenkontrolle** pro Schüler:in als Tabelle über das ganze Semester, mit Note. Absenzen und Ausfälle mit Grund, farbig markiert. **Absenzenliste als PDF** mit Kalenderwochen und Daten.
 - **Geburtstag und Klasse** (P1–P6, Oberstufe R/S/B), die Klasse steigt jeden Sommer von selbst. Volti erinnert an Geburtstage.
 - **Pensum**: Der Stundenplan zeigt, wie viele Schullektionen du unterrichtest und welches Pensum das ergibt.

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -314,8 +315,37 @@ void main() {
     final text = homeworkText(g, l, members: [a, b, c]);
     expect(text, startsWith('Hoi Anna, Ben und Lea'));
     expect(text, contains('eure Hausaufgaben'));
-    expect(homeworkEmails(g, members: [a, b, c]), ['anna@example.com', 'ben@example.com']);
+    expect(
+      [
+        for (final r in homeworkRecipients(g, members: [a, b, c], phone: false)) r.address,
+      ],
+      ['anna@example.com', 'ben@example.com'],
+    );
     expect(homeworkText(a, l), contains('deine Hausaufgaben'));
+  });
+
+  test('Kontakte: Kind, Mutter und Vater', () {
+    final a = anna()
+      ..email = 'anna@example.com'
+      ..mother.email = 'mama@example.com'
+      ..mother.phone = '079 111 22 33'
+      ..father.phone = '0791234567';
+    final back = Student.fromJson(jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>);
+    expect(back.mother.email, 'mama@example.com');
+    expect(back.father.phone, '0791234567');
+    expect(back.father.email, '');
+    // Alte Karteien ohne Eltern bleiben gültig.
+    final old = Student.fromJson({'id': 'x', 'name': 'Alt', 'modified': '2026-01-01T00:00:00Z'});
+    expect(old.mother.isEmpty && old.father.isEmpty, isTrue);
+    expect(old.toJson().containsKey('mother'), isFalse);
+
+    final mails = homeworkRecipients(back, phone: false);
+    expect([for (final r in mails) r.role], [ContactRole.child, ContactRole.mother]);
+    expect(mails[1].label(group: false), 'Mutter');
+    final chats = homeworkRecipients(back, phone: true);
+    expect([for (final r in chats) r.role], [ContactRole.mother, ContactRole.father]);
+    expect(chats[1].address, '079 123 45 67');
+    expect(chats[0].label(group: true), 'Anna Muster · Mutter');
   });
 
   test('To-Dos: pro Eintrag zusammengeführt, überfällig', () {

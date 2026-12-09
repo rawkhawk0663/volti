@@ -257,15 +257,22 @@ class _StudentPageState extends State<StudentPage> {
   }
 
   // ------------------------------------------------------- Senden
+  /// Zuletzt gewählte Empfänger:innen pro Kartei (nur solange Volti läuft).
+  static final _lastRecipients = <String, Set<String>>{};
+
   Future<void> _send(Lesson l, BuildContext anchor) async {
     final s = _student;
     if (s == null) return;
     final box = anchor.findRenderObject() as RenderBox;
     final pos = box.localToGlobal(Offset(0, box.size.height));
     final members = _members(s);
-    final emails = homeworkEmails(s, members: members);
-    // WhatsApp geht an eine Nummer: bei einer Gruppe pro Mitglied wählbar.
-    final chats = members.isEmpty ? [s] : members;
+    final mails = homeworkRecipients(s, members: members, phone: false);
+    final chats = homeworkRecipients(s, members: members, phone: true);
+    String summary(List<HomeworkRecipient> list, String missing) => switch (list.length) {
+      0 => missing,
+      1 => '${list.first.label(group: members.isNotEmpty)}: ${list.first.address}',
+      _ => tr('${list.length} Kontakte – Empfänger:in wählen', '${list.length} contacts – choose recipient'),
+    };
     final choice = await showMenu<int>(
       context: context,
       position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx + 1, pos.dy + 1),
@@ -274,27 +281,20 @@ class _StudentPageState extends State<StudentPage> {
           value: 0,
           child: ListTile(
             leading: const Icon(Icons.mail_outline),
-            title: Text(members.isEmpty ? tr('Per E-Mail', 'By email') : tr('Per E-Mail an alle', 'By email to all')),
-            subtitle: Text(emails.isEmpty ? tr('Adresse fehlt noch', 'No address yet') : emails.join(', ')),
+            title: Text(tr('Per E-Mail …', 'By email …')),
+            subtitle: Text(summary(mails, tr('Adresse fehlt noch', 'No address yet'))),
             contentPadding: EdgeInsets.zero,
           ),
         ),
-        for (var i = 0; i < chats.length; i++)
-          PopupMenuItem(
-            value: 10 + i,
-            child: ListTile(
-              leading: const Icon(Icons.chat_outlined),
-              title: Text(
-                members.isEmpty
-                    ? tr('Per WhatsApp', 'By WhatsApp')
-                    : tr('Per WhatsApp an ${chats[i].name}', 'By WhatsApp to ${chats[i].name}'),
-              ),
-              subtitle: Text(
-                chats[i].phone.isEmpty ? tr('Nummer fehlt noch', 'No number yet') : formatPhone(chats[i].phone),
-              ),
-              contentPadding: EdgeInsets.zero,
-            ),
+        PopupMenuItem(
+          value: 1,
+          child: ListTile(
+            leading: const Icon(Icons.chat_outlined),
+            title: Text(tr('Per WhatsApp …', 'By WhatsApp …')),
+            subtitle: Text(summary(chats, tr('Nummer fehlt noch', 'No number yet'))),
+            contentPadding: EdgeInsets.zero,
           ),
+        ),
         PopupMenuItem(
           value: 2,
           enabled: s.activePieces.isNotEmpty,
@@ -310,14 +310,101 @@ class _StudentPageState extends State<StudentPage> {
     if (!mounted || choice == null) return;
     switch (choice) {
       case 0:
-        await sendHomeworkByEmail(s, l, members: members);
+        final to = await _chooseRecipients(s, mails, group: members.isNotEmpty, email: true);
+        if (to == null || !mounted) return;
+        final addresses = [for (final r in to) r.address];
+        if (addresses.isNotEmpty) {
+          // Adresse auch in die Zwischenablage, falls das Mail im Browser geschrieben wird.
+          await Clipboard.setData(ClipboardData(text: addresses.join(', ')));
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              persist: false,
+              duration: const Duration(seconds: 6),
+              content: Text(
+                addresses.length == 1
+                    ? tr('E-Mail-Adresse kopiert: ${addresses.first}', 'Email address copied: ${addresses.first}')
+                    : tr(
+                        'E-Mail-Adressen kopiert: ${addresses.join(', ')}',
+                        'Email addresses copied: ${addresses.join(', ')}',
+                      ),
+              ),
+            ),
+          );
+        }
+        await sendHomeworkByEmail(s, l, members: members, to: addresses);
+      case 1:
+        final to = await _chooseRecipients(s, chats, group: members.isNotEmpty, email: false);
+        if (to == null || !mounted) return;
+        await sendHomeworkByWhatsApp(s, l, members: members, phone: to.isEmpty ? '' : to.first.address);
       case 2:
         final pieces = await _choosePieces(s);
         if (pieces == null || pieces.isEmpty || !mounted) return;
         await shareHomeworkPdf(context, library, s, l, pieces);
-      default:
-        await sendHomeworkByWhatsApp(s, l, members: members, phone: chats[choice - 10].phone);
     }
+  }
+
+  /// Fragt, an wen die Hausaufgaben gehen (Kind, Mutter, Vater). Bei E-Mail
+  /// ([email]) mehrere, bei WhatsApp genau eine:r. Mit nur einem Kontakt wird
+  /// nicht gefragt, ohne Kontakt kommt eine leere Liste zurück (dann wählt man
+  /// im Mail- bzw. WhatsApp-Programm). null = abgebrochen.
+  Future<List<HomeworkRecipient>?> _chooseRecipients(
+    Student s,
+    List<HomeworkRecipient> options, {
+    required bool group,
+    required bool email,
+  }) async {
+    if (options.length <= 1) return options;
+    final last = _lastRecipients[s.id] ?? const <String>{};
+    final chosen = {
+      for (final r in options)
+        if (last.contains(r.key)) r.key,
+    };
+    final result = await showDialog<List<HomeworkRecipient>>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialog) => AlertDialog(
+          title: Text(tr('An wen?', 'Send to whom?')),
+          content: SizedBox(
+            width: 380,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final r in options)
+                  email
+                      ? CheckboxListTile(
+                          value: chosen.contains(r.key),
+                          title: Text(r.label(group: group)),
+                          subtitle: Text(r.address),
+                          onChanged: (v) => setDialog(() => v == true ? chosen.add(r.key) : chosen.remove(r.key)),
+                        )
+                      : ListTile(
+                          leading: const Icon(Icons.chat_outlined),
+                          title: Text(r.label(group: group)),
+                          subtitle: Text(r.address),
+                          onTap: () => Navigator.of(c).pop([r]),
+                        ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(), child: Text(tr('Abbrechen', 'Cancel'))),
+            if (email)
+              FilledButton(
+                onPressed: chosen.isEmpty
+                    ? null
+                    : () => Navigator.of(c).pop([
+                        for (final r in options)
+                          if (chosen.contains(r.key)) r,
+                      ]),
+                child: Text(tr('E-Mail schreiben', 'Write email')),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (result != null && result.isNotEmpty) _lastRecipients[s.id] = {for (final r in result) r.key};
+    return result;
   }
 
   /// Welche Stücke ins PDF kommen (die „am Üben“ sind vorgewählt).
