@@ -73,7 +73,8 @@ class ScoreCard extends StatelessWidget {
   /// Im Auswahl-Modus: angekreuzt oder nicht (null = kein Auswahl-Modus).
   final bool? selected;
 
-  /// Ordner, in dem das Stück liegt (wird bei der Suche angezeigt).
+  /// Ordner, in dem das Stück liegt (bei der Suche und in „Alle Noten“;
+  /// '' = ohne Ordner, die Zeile bleibt leer).
   final String? folderName;
   final List<PopupMenuEntry<VoidCallback>> Function(BuildContext) menuBuilder;
 
@@ -110,40 +111,6 @@ class ScoreCard extends StatelessWidget {
                         shadows: const [Shadow(color: Colors.white, blurRadius: 4)],
                       ),
                     ),
-                  if (folderName != null)
-                    Positioned(
-                      left: 6,
-                      right: 6,
-                      bottom: 6,
-                      child: Align(
-                        alignment: Alignment.bottomLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.folder_outlined, size: 13, color: theme.colorScheme.onSecondaryContainer),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: Text(
-                                  folderName!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSecondaryContainer,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (entry.musicalKey != null) Positioned(right: 6, bottom: 6, child: KeyBadge(entry.musicalKey!)),
                   if (entry.hasAnnotations)
                     Positioned(
                       right: 6,
@@ -168,18 +135,39 @@ class ScoreCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          entry.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
+                        // Tonart und Ordner stehen unter dem Vorschaubild
+                        // (Wunsch des Besitzers: nichts liegt auf den Noten).
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entry.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                            if (entry.musicalKey != null) ...[const SizedBox(width: 6), KeyBadge(entry.musicalKey!)],
+                          ],
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           entry.composer ?? ' ',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
+                        // Ordner auf eigener Zeile. Leer ('') = Platz freihalten, damit
+                        // alle Kacheln einer Reihe gleich hohe Vorschaubilder haben.
+                        if (folderName != null) ...[
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            height: 18,
+                            child: folderName!.isEmpty
+                                ? null
+                                : Align(alignment: Alignment.centerLeft, child: _FolderTag(folderName!)),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -206,5 +194,36 @@ class ScoreCard extends StatelessWidget {
       items: menuBuilder(context),
     );
     action?.call();
+  }
+}
+
+/// Kleines Ordner-Schild unter dem Titel einer Kachel.
+class _FolderTag extends StatelessWidget {
+  const _FolderTag(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onPrimaryContainer;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.folder_outlined, size: 12, color: color),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

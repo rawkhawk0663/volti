@@ -81,7 +81,8 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// Schwebender Knopf unten rechts mit Verlauf und weichem Leuchten.
+/// Schwebender Knopf unten rechts mit Verlauf (ohne Leuchten, Wunsch des
+/// Besitzers).
 class GradientFab extends StatelessWidget {
   const GradientFab({
     super.key,
@@ -98,18 +99,10 @@ class GradientFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final v = context.volti;
-    final glow = secondary ? Colors.black.withValues(alpha: 0.18) : v.brand.last.withValues(alpha: 0.35);
     // Auf dem Handy zeigen Nebenknöpfe nur ihr Symbol, sonst passen zwei
     // Knöpfe nicht nebeneinander.
     final iconOnly = secondary && MediaQuery.sizeOf(context).width < 520;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [BoxShadow(color: glow, blurRadius: 24, offset: const Offset(0, 8))],
-      ),
-      child: GradientButton(label: label, icon: icon, onPressed: onPressed, secondary: secondary, iconOnly: iconOnly),
-    );
+    return GradientButton(label: label, icon: icon, onPressed: onPressed, secondary: secondary, iconOnly: iconOnly);
   }
 }
 

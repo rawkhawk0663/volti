@@ -7,7 +7,7 @@ import 'freeze.dart';
 import 'tool_popover.dart';
 import '../../app/l10n.dart';
 import '../../app/scaled_box.dart';
-import '../../app/visuals.dart';
+import '../../app/theme.dart';
 
 /// Werkzeuge beim Bearbeiten: eine feste, schmale Leiste am Seitenrand und
 /// daneben das Einstellungsfenster des aktiven Werkzeugs.
@@ -184,11 +184,7 @@ class _ToolOverlayState extends State<ToolOverlay> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              GradientIconButton(
-                icon: Icons.check,
-                tooltip: tr('Fertig (Esc)', 'Done (Esc)'),
-                onPressed: tools.finishEditing,
-              ),
+              _DoneButton(onPressed: tools.finishEditing),
               const _Sep(),
               tool(ToolMode.pen, Icons.edit, tr('Stift (P)', 'Pen (P)'), dot: Color(tools.pen.color | 0xFF000000)),
               tool(
@@ -321,6 +317,46 @@ class _BarButton extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// „Fertig“ als Wort im Markenverlauf (Wunsch des Besitzers: klarer als nur
+/// ein Häkchen).
+class _DoneButton extends StatelessWidget {
+  const _DoneButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tr('Bearbeiten beenden (Esc)', 'Stop editing (Esc)'),
+      child: Material(
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(gradient: LinearGradient(colors: context.volti.brand)),
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: 50,
+              height: 36,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      tr('Fertig', 'Done'),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

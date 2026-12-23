@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../../app/visuals.dart';
 import '../../core/teaching/student.dart';
 import '../library/library_controller.dart';
 import 'attendance_table.dart' show absenceBackground;
@@ -206,9 +208,10 @@ class _DashboardViewState extends State<DashboardView> {
             builder: (context, box) {
               const gap = 14.0;
               if (box.maxWidth >= 900) {
-                // Breit: „Heute“ links über die ganze Höhe, rechts zwei Reihen.
-                final height = (box.maxHeight - 2 * 18).clamp(380.0, 540.0);
-                const top = 150.0;
+                // Breit: „Heute“ links über die ganze Höhe. Rechts oben gross die
+                // nächste Lektion, darunter To-Dos sowie Geburtstage und Tipps.
+                // Die Karten füllen den Bildschirm (kein leerer Streifen unten).
+                final height = math.max(440.0, box.maxHeight - 2 * 18);
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(18),
                   child: SizedBox(
@@ -216,26 +219,33 @@ class _DashboardViewState extends State<DashboardView> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(width: (box.maxWidth * 0.26).clamp(260.0, 360.0), child: todayCard),
+                        SizedBox(width: (box.maxWidth * 0.3).clamp(280.0, 420.0), child: todayCard),
                         const SizedBox(width: gap),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              SizedBox(height: top, child: nextCard),
+                              SizedBox(height: 196, child: nextCard),
                               const SizedBox(height: gap),
-                              const Expanded(child: tipsCard),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: gap),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SizedBox(height: top, child: todoCard),
-                              const SizedBox(height: gap),
-                              Expanded(child: birthdayCard),
+                              Expanded(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(child: todoCard),
+                                    const SizedBox(width: gap),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          Expanded(flex: 5, child: birthdayCard),
+                                          const SizedBox(height: gap),
+                                          const Expanded(flex: 4, child: tipsCard),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -250,7 +260,7 @@ class _DashboardViewState extends State<DashboardView> {
                 children: [
                   SizedBox(height: 420, child: todayCard),
                   const SizedBox(height: gap),
-                  SizedBox(height: 140, child: nextCard),
+                  SizedBox(height: 210, child: nextCard),
                   const SizedBox(height: gap),
                   SizedBox(height: 150, child: todoCard),
                   const SizedBox(height: gap),
@@ -535,69 +545,104 @@ class _NextLessonCard extends StatelessWidget {
     final next = nextLesson(units, now, isFree: (d) => library.calendar.freeOn(d) != null);
     final active = library.students.where((s) => !s.archived && !s.isGroup).length;
     final today = DateTime(now.year, now.month, now.day);
+
+    // „in 20 Minuten“ bzw. „Heute“, „Morgen“, „Freitag, 11.12.“
     String when(DateTime d, Student s) {
       final days = d.difference(today).inDays;
-      final day = switch (days) {
+      final t = s.time;
+      if (days == 0 && t != null) {
+        final p = t.split(':');
+        final start = DateTime(d.year, d.month, d.day, int.tryParse(p[0]) ?? 0, int.tryParse(p.last) ?? 0);
+        final m = start.difference(now).inMinutes;
+        if (m <= 0) return tr('Läuft gerade', 'In progress');
+        if (m < 60) return m == 1 ? tr('in 1 Minute', 'in 1 minute') : tr('in $m Minuten', 'in $m minutes');
+      }
+      return switch (days) {
         0 => tr('Heute', 'Today'),
         1 => tr('Morgen', 'Tomorrow'),
         _ => '${weekdayName(d.weekday)}, ${d.day}.${d.month}.',
       };
-      return s.time == null ? day : tr('$day, ${s.time} Uhr', '$day, ${s.time}');
     }
 
+    final activeChip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
+      child: Text(tr('$active aktiv', '$active active'), style: theme.textTheme.labelMedium),
+    );
+    if (next == null) {
+      return _Card(
+        icon: Icons.schedule,
+        title: tr('Nächste Lektion', 'Next lesson'),
+        trailing: activeChip,
+        child: Text(
+          tr('In den nächsten 7 Tagen keine.', 'None in the next 7 days.'),
+          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      );
+    }
+    final s = next.student;
+    final details = [if (s.time != null) '${s.time} – ${s.endTime}', ?instrumentLabel(s, now)].join(' · ');
+    final homework = s.activeLessons.map((l) => l.homework.trim()).firstWhere((h) => h.isNotEmpty, orElse: () => '');
     return _Card(
       icon: Icons.schedule,
-      title: tr('Nächste Lektion', 'Next lesson'),
-      onTap: next == null ? null : () => onOpen(next.student),
+      title: '${tr('Nächste Lektion', 'Next lesson')} · ${when(next.day, s)}',
+      trailing: activeChip,
+      onTap: () => onOpen(s),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: next == null
-                ? Text(
-                    tr('In den nächsten 7 Tagen keine.', 'None in the next 7 days.'),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            next.student.isGroup ? Icons.groups_outlined : Icons.person_outline,
-                            size: 18,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              next.student.name,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(s.isGroup ? Icons.groups_outlined : Icons.person_outline, size: 24, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        s.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.headlineSmall,
                       ),
-                      const SizedBox(height: 2),
-                      Text(when(next.day, next.student), style: theme.textTheme.bodyMedium),
-                      if (next.student.instrument.isNotEmpty)
-                        Text(
-                          next.student.instrument,
-                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                    ],
+                    ),
+                  ],
+                ),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
+                ],
+                const Spacer(),
+                if (homework.isNotEmpty)
+                  Text(
+                    tr('Letzte Hausaufgaben: ', 'Last homework: ') + _oneLine(homework),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
+              ],
+            ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-            child: Text(tr('$active aktiv', '$active active'), style: theme.textTheme.labelMedium),
+          const SizedBox(width: 12),
+          GradientButton(
+            label: tr('Unterrichten', 'Teach'),
+            icon: const Icon(Icons.co_present_outlined),
+            compact: true,
+            onPressed: () => onOpen(s),
           ),
         ],
       ),
     );
   }
 }
+
+/// Mehrere Zeilen (auch Aufzählungen) als eine Zeile mit „·“ dazwischen.
+String _oneLine(String text) => text
+    .split('\n')
+    .map((l) => l.trim().replaceFirst(RegExp(r'^([•◦▪\-]|\d+\.)\s*'), ''))
+    .where((l) => l.isNotEmpty)
+    .join(' · ');
 
 // ------------------------------------------------------------- To-Dos
 class _TodosCard extends StatelessWidget {

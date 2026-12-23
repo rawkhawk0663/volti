@@ -462,13 +462,20 @@ class _StampSettingsState extends State<_StampSettings> with SingleTickerProvide
         _PageDots(controller: _tabs),
         const SizedBox(height: 4),
         Text(
-          tr(
-            'Auf die Seite tippen, um den Stempel zu setzen. Einen gesetzten Stempel ziehen, um ihn zu verschieben.',
-            'Tap the page to place the stamp. Drag a placed stamp to move it.',
-          ),
+          tr('Antippen setzt den Stempel, ziehen verschiebt ihn.', 'Tap to place the stamp, drag to move it.'),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        _Label(tr('Grösse', 'Size')),
+        // Grösse mit Zahl (100 % = Grundgrösse eines neuen Stempels).
+        Row(
+          children: [
+            Expanded(child: _Label(tr('Grösse', 'Size'))),
+            Text(
+              '${(st.size / 0.045 * 100).round()} %',
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            ),
+          ],
+        ),
         Slider(
           min: StampSetting.minSize,
           max: StampSetting.maxSize,

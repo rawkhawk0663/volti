@@ -662,13 +662,22 @@ class _StudentPageState extends State<StudentPage> {
                   child: Row(
                     children: [
                       Text(tr('Unterrichten', 'Teach'), style: Theme.of(context).textTheme.titleMedium),
-                      const Spacer(),
+                      // Geburtstage als ruhige Zeile oben rechts (auf dem Handy darunter).
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: phone || widget.banner == null
+                              ? null
+                              : Padding(padding: const EdgeInsets.only(left: 16, right: 8), child: widget.banner!),
+                        ),
+                      ),
                       ...widget.actions,
                     ],
                   ),
                 ),
                 const Divider(height: 1),
-                ?widget.banner,
+                if (phone && widget.banner != null)
+                  Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: widget.banner!),
                 _header(context, s, phone: phone),
                 Padding(
                   padding: EdgeInsets.fromLTRB(phone ? 12 : 20, 0, phone ? 12 : 20, 14),
@@ -735,15 +744,19 @@ class _StudentPageState extends State<StudentPage> {
   Widget _header(BuildContext context, Student s, {bool phone = false}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // Zwei ruhige Zeilen statt einer Zeile mit „|“: Tag und Zeit, darunter
+    // Instrument, Klasse und Alter.
     final when = [
       if (s.weekday != null)
         s.time == null ? weekdayName(s.weekday!) : '${weekdayName(s.weekday!)}, ${s.time} – ${s.endTime}',
       if (s.weekday != null || s.time != null) tr('${s.duration} Minuten', '${s.duration} minutes'),
+    ].join(' · ');
+    final about = [
       ?instrumentLabel(s),
       ?levelLabel(s.currentLevel()),
       if (s.birthday != null)
         tr('${ageOn(s.birthday!, DateTime.now())} Jahre', '${ageOn(s.birthday!, DateTime.now())} years'),
-    ].join(' | ');
+    ].join(' · ');
     final group = s.isGroup ? null : library.groupOf(s.id);
     return Padding(
       padding: EdgeInsets.fromLTRB(phone ? 16 : 24, 12, phone ? 4 : 16, 14),
@@ -791,9 +804,18 @@ class _StudentPageState extends State<StudentPage> {
                 ),
                 InkWell(
                   onTap: _editStudent,
-                  child: Text(
-                    when.isEmpty ? tr('Tag, Zeit und Instrument eintragen …', 'Add day, time and instrument …') : when,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: when.isEmpty ? scheme.primary : null),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (when.isEmpty && about.isEmpty)
+                        Text(
+                          tr('Tag, Zeit und Instrument eintragen …', 'Add day, time and instrument …'),
+                          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.primary),
+                        ),
+                      if (when.isNotEmpty) Text(when, style: theme.textTheme.bodyLarge),
+                      if (about.isNotEmpty)
+                        Text(about, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ],
                   ),
                 ),
                 // Gruppe: Mitglieder; Mitglied: seine Gruppe. Antippen öffnet die Kartei.
@@ -969,109 +991,132 @@ class _StudentPageState extends State<StudentPage> {
             tr('Noch keine.', 'None yet.'),
             style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
-        for (final (:lesson, :owner) in shown)
-          Builder(
-            builder: (context) {
-              final l = lesson;
-              final isAbsence = absence(l);
-              final other = owner.id != s.id;
-              final bg = absenceBackground(l.status, theme.brightness);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: bg ?? scheme.outlineVariant),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: isAbsence ? () => _editReason(l, owner) : () => _edit(l),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 4, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Text(shortDate(l.date), style: theme.textTheme.titleSmall),
-                            const SizedBox(width: 8),
-                            Text(
-                              _ago(l.date),
-                              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                            if (isAbsence) ...[const SizedBox(width: 10), LessonStatusBadge(l)],
-                            if (other) ...[
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  owner.name,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                              ),
-                            ],
-                            const Spacer(),
-                            Builder(
-                              builder: (anchor) => PopupMenuButton<int>(
-                                tooltip: tr('Mehr', 'More'),
-                                icon: const Icon(Icons.more_horiz, size: 20),
-                                onSelected: (v) => switch (v) {
-                                  0 => isAbsence ? _editReason(l, owner) : _edit(l),
-                                  1 => _send(l, anchor),
-                                  _ => _deleteLesson(l, owner),
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 0,
-                                    child: Text(
-                                      isAbsence ? tr('Grund bearbeiten', 'Edit reason') : tr('Bearbeiten', 'Edit'),
-                                    ),
+        // Auf breiten Bildschirmen als Karten nebeneinander (zwei oder drei pro Reihe).
+        LayoutBuilder(
+          builder: (context, box) {
+            final columns = box.maxWidth >= 900 ? 3 : (box.maxWidth >= 560 ? 2 : 1);
+            const gap = 12.0;
+            final width = (box.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              children: [
+                for (final (:lesson, :owner) in shown)
+                  SizedBox(
+                    width: width,
+                    child: Builder(
+                      builder: (context) {
+                        final l = lesson;
+                        final isAbsence = absence(l);
+                        final other = owner.id != s.id;
+                        final bg = absenceBackground(l.status, theme.brightness);
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: bg ?? scheme.outlineVariant),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: isAbsence ? () => _editReason(l, owner) : () => _edit(l),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 6, 4, 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(shortDate(l.date), style: theme.textTheme.titleSmall),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        _ago(l.date),
+                                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                      ),
+                                      if (isAbsence) ...[const SizedBox(width: 10), LessonStatusBadge(l)],
+                                      if (other) ...[
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            owner.name,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall,
+                                          ),
+                                        ),
+                                      ],
+                                      const Spacer(),
+                                      Builder(
+                                        builder: (anchor) => PopupMenuButton<int>(
+                                          tooltip: tr('Mehr', 'More'),
+                                          icon: const Icon(Icons.more_horiz, size: 20),
+                                          onSelected: (v) => switch (v) {
+                                            0 => isAbsence ? _editReason(l, owner) : _edit(l),
+                                            1 => _send(l, anchor),
+                                            _ => _deleteLesson(l, owner),
+                                          },
+                                          itemBuilder: (_) => [
+                                            PopupMenuItem(
+                                              value: 0,
+                                              child: Text(
+                                                isAbsence
+                                                    ? tr('Grund bearbeiten', 'Edit reason')
+                                                    : tr('Bearbeiten', 'Edit'),
+                                              ),
+                                            ),
+                                            if (l.homework.trim().isNotEmpty)
+                                              PopupMenuItem(
+                                                value: 1,
+                                                child: Text(tr('Hausaufgaben senden …', 'Send homework …')),
+                                              ),
+                                            PopupMenuItem(value: 2, child: Text(tr('Löschen', 'Delete'))),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  if (l.homework.trim().isNotEmpty)
-                                    PopupMenuItem(
-                                      value: 1,
-                                      child: Text(tr('Hausaufgaben senden …', 'Send homework …')),
+                                  if (isAbsence)
+                                    Text(
+                                      l.reason.isEmpty ? tr('Kein Grund eingetragen', 'No reason given') : l.reason,
+                                      style: theme.textTheme.bodyMedium?.copyWith(
+                                        color: l.reason.isEmpty ? scheme.onSurfaceVariant : null,
+                                      ),
+                                    )
+                                  else
+                                    LayoutBuilder(
+                                      builder: (context, c) {
+                                        final a = _cell(context, tr('Lektion', 'Lesson'), l.content, l.contentMarks);
+                                        final b = _cell(
+                                          context,
+                                          tr('Hausaufgaben', 'Homework'),
+                                          l.homework,
+                                          l.homeworkMarks,
+                                        );
+                                        return c.maxWidth >= 480
+                                            ? Row(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Expanded(child: a),
+                                                  const SizedBox(width: 16),
+                                                  Expanded(child: b),
+                                                ],
+                                              )
+                                            : Column(
+                                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                children: [a, const SizedBox(height: 10), b],
+                                              );
+                                      },
                                     ),
-                                  PopupMenuItem(value: 2, child: Text(tr('Löschen', 'Delete'))),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
-                        if (isAbsence)
-                          Text(
-                            l.reason.isEmpty ? tr('Kein Grund eingetragen', 'No reason given') : l.reason,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: l.reason.isEmpty ? scheme.onSurfaceVariant : null,
-                            ),
-                          )
-                        else
-                          LayoutBuilder(
-                            builder: (context, c) {
-                              final a = _cell(context, tr('Lektion', 'Lesson'), l.content, l.contentMarks);
-                              final b = _cell(context, tr('Hausaufgaben', 'Homework'), l.homework, l.homeworkMarks);
-                              return c.maxWidth >= 480
-                                  ? Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(child: a),
-                                        const SizedBox(width: 16),
-                                        Expanded(child: b),
-                                      ],
-                                    )
-                                  : Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [a, const SizedBox(height: 10), b],
-                                    );
-                            },
                           ),
-                      ],
+                        );
+                      },
                     ),
                   ),
-                ),
-              );
-            },
-          ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }

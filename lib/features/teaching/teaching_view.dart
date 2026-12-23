@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/floating_actions.dart';
+import '../../app/theme.dart';
 import '../../app/visuals.dart';
 import '../../app/l10n.dart';
 import '../../core/teaching/student.dart';
@@ -178,7 +179,7 @@ class _TeachingViewState extends State<TeachingView> with LibraryActions {
                       actions: headerActions(),
                       onDeleted: () => setState(() => _current = null),
                       onOpen: _open,
-                      banner: BirthdayBanner(students: library.students, onOpen: _open),
+                      banner: BirthdayBanner(students: library.students, onOpen: _open, inline: true),
                     ),
                   ),
                   // Schwebende Leiste: suchen, vorige, nächste Person.
@@ -189,6 +190,7 @@ class _TeachingViewState extends State<TeachingView> with LibraryActions {
                       onSearch: () => _search(order),
                       onPrevious: i > 0 ? () => _open(order[i - 1]) : null,
                       onNext: i >= 0 && i < order.length - 1 ? () => _open(order[i + 1]) : null,
+                      nextName: i >= 0 && i < order.length - 1 ? order[i + 1].name : null,
                     ),
                   ),
                 ],
@@ -389,9 +391,12 @@ class TeachingTopBar extends StatelessWidget {
 }
 
 class _NavPill extends StatelessWidget {
-  const _NavPill({required this.onSearch, this.onPrevious, this.onNext});
+  const _NavPill({required this.onSearch, this.onPrevious, this.onNext, this.nextName});
   final VoidCallback onSearch;
   final VoidCallback? onPrevious, onNext;
+
+  /// Wer als Nächstes kommt; steht auf dem Knopf „weiter“ (breite Bildschirme).
+  final String? nextName;
 
   @override
   Widget build(BuildContext context) {
@@ -412,7 +417,21 @@ class _NavPill extends StatelessWidget {
             round(Icons.search, tr('Schüler:in suchen', 'Find student'), onSearch),
             const SizedBox(width: 18),
             round(Icons.arrow_back, tr('Vorherige:r', 'Previous'), onPrevious),
-            round(Icons.arrow_forward, tr('Nächste:r', 'Next'), onNext),
+            if (nextName != null && onNext != null && MediaQuery.sizeOf(context).width >= 700)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Tooltip(
+                  message: tr('Nächste:r', 'Next'),
+                  child: GradientButton(
+                    label: nextName!,
+                    compact: true,
+                    onPressed: onNext,
+                    icon: const Icon(Icons.arrow_forward),
+                  ),
+                ),
+              )
+            else
+              round(Icons.arrow_forward, tr('Nächste:r', 'Next'), onNext),
           ],
         ),
       ),
@@ -740,9 +759,13 @@ List<({Student student, int inDays, int age})> upcomingBirthdays(List<Student> s
 
 /// Hinweis auf Geburtstage dieser Woche (heute hervorgehoben). Antippen öffnet die Kartei.
 class BirthdayBanner extends StatelessWidget {
-  const BirthdayBanner({super.key, required this.students, required this.onOpen});
+  const BirthdayBanner({super.key, required this.students, required this.onOpen, this.inline = false});
   final List<Student> students;
   final void Function(Student s) onOpen;
+
+  /// Als ruhige Zeile oben rechts statt als Band über die ganze Breite
+  /// (in „Unterrichten“, Wunsch des Besitzers).
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -755,6 +778,54 @@ class BirthdayBanner extends StatelessWidget {
       if (d == 1) return tr('morgen', 'tomorrow');
       final day = DateTime(now.year, now.month, now.day + d);
       return weekdayName(day.weekday);
+    }
+
+    String label(({Student student, int inDays, int age}) b) => b.inDays == 0
+        ? tr('Heute: ${b.student.name} wird ${b.age}! 🎉', 'Today: ${b.student.name} turns ${b.age}! 🎉')
+        : tr(
+            '${when(b.inDays)}: ${b.student.name} wird ${b.age}',
+            '${when(b.inDays)}: ${b.student.name} turns ${b.age}',
+          );
+    if (inline) {
+      final theme = Theme.of(context);
+      final v = context.volti;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ShaderMask(
+            shaderCallback: (r) => LinearGradient(colors: v.sun).createShader(r),
+            child: const Icon(Icons.cake_outlined, size: 18, color: Colors.white),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Row(
+                children: [
+                  for (final (i, b) in list.indexed) ...[
+                    if (i > 0) Text(' · ', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => onOpen(b.student),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                        child: Text(
+                          label(b),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: b.inDays == 0 ? scheme.onSurface : scheme.onSurfaceVariant,
+                            fontWeight: b.inDays == 0 ? FontWeight.w600 : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     return Container(
@@ -774,17 +845,7 @@ class BirthdayBanner extends StatelessWidget {
                   ActionChip(
                     visualDensity: VisualDensity.compact,
                     backgroundColor: b.inDays == 0 ? scheme.tertiaryContainer : null,
-                    label: Text(
-                      b.inDays == 0
-                          ? tr(
-                              'Heute: ${b.student.name} wird ${b.age}! 🎉',
-                              'Today: ${b.student.name} turns ${b.age}! 🎉',
-                            )
-                          : tr(
-                              '${when(b.inDays)}: ${b.student.name} wird ${b.age}',
-                              '${when(b.inDays)}: ${b.student.name} turns ${b.age}',
-                            ),
-                    ),
+                    label: Text(label(b)),
                     onPressed: () => onOpen(b.student),
                   ),
               ],

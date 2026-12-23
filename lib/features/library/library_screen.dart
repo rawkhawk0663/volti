@@ -1082,8 +1082,9 @@ class _ScoresViewState extends State<_ScoresView> with LibraryActions {
     final theme = Theme.of(context);
     final path = lib.folders.pathTo(current);
     Widget crumb(String? id, String label, {required bool last}) {
+      // Der offene Ordner steht gross da wie ein Seitentitel.
       final style = last
-          ? theme.textTheme.titleMedium
+          ? theme.textTheme.headlineSmall
           : theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary);
       final text = Text(label, style: style, overflow: TextOverflow.ellipsis);
       if (_all && id == '__alle__') return text;
@@ -1176,7 +1177,7 @@ class _ScoresViewState extends State<_ScoresView> with LibraryActions {
     String? folderLabel(ScoreEntry e) {
       if (!showFolder) return null;
       final f = lib.folderOf(e);
-      return f == null ? null : _folderName(f);
+      return f == null ? '' : _folderName(f);
     }
 
     String count(int n) => n == 1 ? tr('1 Stück', '1 piece') : tr('$n Stücke', '$n pieces');
